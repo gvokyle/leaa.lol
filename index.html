@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>leaa.lol</title>
+  <meta name="description" content="auto-accept for league of legends. lightweight, built entirely in rust." />
+  <meta property="og:title" content="leaa.lol" />
+  <meta property="og:description" content="auto-accept for league of legends. lightweight, built entirely in rust." />
+  <meta property="og:url" content="https://leaa.lol" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="leaa.lol" />
+  <meta property="og:image" content="https://leaa.lol/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="leaa.lol — auto-accept for league of legends" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22.5' fill='%23000'/><polygon points='18.1,58.9 26.4,50.6 40.6,64.8 41.7,73.6 42.9,82.4' fill='%23e6e6e6'/><polygon points='40.6,64.8 81.9,17.6 41.7,73.6' fill='%23fff'/><polygon points='41.7,73.6 81.9,17.6 42.9,82.4' fill='%238f8f8f'/></svg>" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@600&family=Geist+Mono&display=swap" rel="stylesheet" />
+  <style>
+    :root { --text: 12px; --title: 26px; --mono: "Geist Mono", ui-monospace, monospace; }
+    html, body { text-transform: lowercase; margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    main {
+      position: relative; z-index: 1; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 0 24px; pointer-events: none; gap: 16px;
+    }
+    h1 {
+      /* negative bottom margin: "leaa.lol" has no descenders, so trim the empty space below */
+      margin: 0 0 -0.2em; font: 600 var(--title)/1 Geist, system-ui, sans-serif; letter-spacing: -0.03em;
+    }
+    p { margin: 0; white-space: nowrap; font: var(--text)/1 var(--mono); }
+    /* equal columns, so both buttons are as wide as the longer one */
+    .get { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0; }
+    .get a {
+      padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 6px; background: #000;
+      color: inherit; text-decoration: none; font: var(--text)/1 var(--mono);
+      pointer-events: auto; transition: border-color 0.15s ease;
+    }
+    .get a:hover, .get a:focus-visible { border-color: #fff; outline: none; }
+    .gh {
+      display: inline-flex; color: inherit; opacity: 0.7;
+      pointer-events: auto; transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .gh:hover, .gh:focus-visible { opacity: 1; transform: translateY(-1px); }
+    .gh:focus-visible { outline: 1px solid #fff; outline-offset: 4px; }
+    .gh svg { width: calc(var(--text) * 1.5); height: calc(var(--text) * 1.5); display: block; }
+    .stats {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 32px;
+      margin: 12px 0 0; padding: 0; list-style: none;
+      font: var(--text)/1 var(--mono);
+    }
+    .stats li { display: flex; flex-direction: column; gap: 8px; min-width: 70px; }
+    .stats span { color: rgba(255, 255, 255, 0.4); }
+    .stats b { font-weight: 400; }
+    /* dim the map behind the small text so it stays readable */
+    .stats, footer { background: rgba(0, 0, 0, 0.75); box-shadow: 0 0 10px 10px rgba(0, 0, 0, 0.75); }
+    /* on phones the subheader wraps onto two even lines instead of shrinking */
+    @media (max-width: 600px) {
+      p { white-space: normal; text-wrap: balance; max-width: 340px; line-height: 1.5; margin: -0.25em 0; }
+    }
+    @media (max-width: 480px) {
+      .get { grid-template-columns: 1fr; }
+      .stats { gap: 8px 18px; flex-wrap: nowrap; }
+      .stats li { min-width: 0; }
+    }
+    footer {
+      position: fixed; bottom: 14px; left: 0; right: 0; z-index: 1;
+      text-align: center; font: var(--text)/1.4 var(--mono); color: rgba(255, 255, 255, 0.35);
+      padding: 0 24px; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="web" aria-hidden="true"></canvas>
+  <main>
+    <h1>leaa.lol</h1>
+    <p>auto-accept for league of legends. lightweight, built entirely in rust.</p>
+    <div class="get">
+      <a href="https://github.com/gvokyle/leaa/releases/latest/download/leaa.exe">download for windows</a>
+      <a href="https://github.com/gvokyle/leaa/releases/latest/download/leaa.pkg">download for mac</a>
+    </div>
+    <a class="gh" href="https://github.com/gvokyle/leaa" target="_blank" rel="noopener" aria-label="leaa on github">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <ul class="stats">
+      <li><span>version</span><b id="s-version">1.0.0</b></li>
+      <li><span>last updated</span><b id="s-updated">12/18/2026</b></li>
+      <li><span>size</span><b id="s-size">683 kb</b></li>
+      <li><span>platforms</span><b>windows, mac</b></li>
+    </ul>
+  </main>
+  <footer>not endorsed by riot games. league of legends is a trademark of riot games, inc.</footer>
+
+  <script>
+    // ---- background: three lanes under fog of war, drawn in ascii ----
+    // the scene is drawn into a tiny canvas (one pixel per character cell); each cell's
+    // brightness then picks a character from RAMP. minions/river/wards are drawn as real glyphs on top.
+    const canvas = document.getElementById("web");
+    const ctx = canvas.getContext("2d");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const OFF = -9999;
+    const target = { x: OFF, y: OFF };              // raw pointer
+    const cur = { x: OFF, y: OFF, on: 0 };          // eased pointer + fade strength
+
+    const RAMP = " .:-=+*#%@";
+    const CW = 8, CH = 14, FONT_PX = 12;            // character cell size (css px)
+    const VISION_R = 180, WARD_R = 130, BASE_R = 120, WARD_LIFE = 6;
+    const SPEED = 42, WAVE_EVERY = 6, WAVE_SIZE = 3, GAP = 16, REACH = 15;
+
+    const low = document.createElement("canvas");
+    const g = low.getContext("2d", { willReadFrequently: true });
+    let w, h, dpr, cols, rows, atlas;
+    let lanes = [], bases, river, minions = [], wards = [], sparks = [], sources = [];
+    let time = 0, lastT = 0, spawnT = WAVE_EVERY - 0.5;
+
+    function buildAtlas() {
+      atlas = document.createElement("canvas");
+      atlas.width = RAMP.length * CW * dpr; atlas.height = CH * dpr;
+      const a = atlas.getContext("2d");
+      a.scale(dpr, dpr);
+      a.fillStyle = "#fff";
+      a.font = `${FONT_PX}px "Geist Mono", ui-monospace, monospace`;
+      a.textAlign = "center"; a.textBaseline = "middle";
+      for (let i = 0; i < RAMP.length; i++) a.fillText(RAMP[i], i * CW + CW / 2, CH / 2 + 1);
+    }
+
+    function path(pts) {
+      const seg = []; let len = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], d = Math.hypot(b.x - a.x, b.y - a.y);
+        seg.push({ a, b, s0: len, d }); len += d;
+      }
+      return { seg, len };
+    }
+    function at(p, s) {
+      s = Math.max(0, Math.min(p.len, s));
+      for (const q of p.seg) if (s <= q.s0 + q.d) {
+        const u = (s - q.s0) / q.d;
+        return { x: q.a.x + (q.b.x - q.a.x) * u, y: q.a.y + (q.b.y - q.a.y) * u };
+      }
+      return { ...p.seg[p.seg.length - 1].b };
+    }
+
+    // fixed points along a path, each with its (static) calm factor
+    function samples(p, step, start = 0) {
+      const out = [];
+      for (let s = start; s <= p.len; s += step) { const q = at(p, s); q.c = calm(q.x, q.y); out.push(q); }
+      return out;
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = innerWidth; h = innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(w / CW); rows = Math.ceil(h / CH);
+      low.width = cols; low.height = rows;
+      g.setTransform(1 / CW, 0, 0, 1 / CH, 0, 0);
+      buildAtlas();
+
+      // map: blue base bottom-left, red base top-right; top lane hugs top/left, bot hugs bottom/right
+      const px = Math.max(40, w * 0.07), py = Math.max(48, h * 0.1);
+      const L = px, R = w - px, T = py, B = h - Math.max(py, 80);   // keep the bottom base clear of the footer
+      const oldLens = lanes.map((p) => p.len);
+      bases = [{ x: L, y: B }, { x: R, y: T }];
+      lanes = [
+        path([bases[0], { x: L, y: T }, bases[1]]),   // top
+        path([bases[0], bases[1]]),                   // mid
+        path([bases[0], { x: R, y: B }, bases[1]]),   // bot
+      ];
+      for (const p of lanes) p.pts = samples(p, 4);
+      river = samples(path([{ x: L, y: T }, { x: R, y: B }]), CW * 3, CW * 3);
+
+      if (oldLens.length) {
+        // later resizes: keep the minions, just stretch their lane positions to the new map
+        for (const m of minions) m.s *= lanes[m.lane].len / oldLens[m.lane];
+      } else if (!reduceMotion) {
+        // first load: fast-forward so the lanes are already busy when the page opens
+        for (let i = 0; i < 45 * 20; i++) update(1 / 20);
+        sparks = [];
+      }
+    }
+
+    const smooth = (u) => u * u * (3 - 2 * u);
+    function vis(x, y) {
+      let v = 0;
+      for (const s of sources) {
+        const d = Math.hypot(x - s.x, y - s.y);
+        if (d < s.r) v = Math.max(v, s.k * smooth(1 - d / s.r));
+      }
+      return v;
+    }
+    // keep the area behind the text calm
+    function calm(x, y) {
+      const dx = (x - w / 2) / 380, dy = (y - h / 2) / 170;
+      return 1 - 0.9 * Math.exp(-(dx * dx + dy * dy));
+    }
+
+    function spawnWave() {
+      lanes.forEach((p, li) => {
+        for (let k = 0; k < WAVE_SIZE; k++) {
+          minions.push({ lane: li, team: 1, s: -k * GAP, hp: 1.5 + Math.random() * 1.5 });
+          minions.push({ lane: li, team: -1, s: p.len + k * GAP, hp: 1.5 + Math.random() * 1.5 });
+        }
+      });
+    }
+
+    function update(dt) {
+      // eased cursor
+      const active = target.x !== OFF;
+      if (active && cur.x === OFF) { cur.x = target.x; cur.y = target.y; }
+      if (active) { cur.x += (target.x - cur.x) * 0.2; cur.y += (target.y - cur.y) * 0.2; }
+      cur.on += ((active ? 1 : 0) - cur.on) * 0.08;
+
+      // vision sources: bases, cursor, wards, and a slow roaming scout when there's no cursor (phones)
+      sources = bases.map((b) => ({ x: b.x, y: b.y, r: BASE_R, k: 1 }));
+      if (cur.on > 0.01) sources.push({ x: cur.x, y: cur.y, r: VISION_R, k: cur.on });
+      const idle = 1 - cur.on;
+      if (idle > 0.01) sources.push({
+        x: w / 2 + Math.sin(time * 0.13) * w * 0.38,
+        y: h / 2 + Math.sin(time * 0.21 + 1) * h * 0.36,
+        r: VISION_R, k: idle,
+      });
+      for (let i = wards.length - 1; i >= 0; i--) {
+        const wd = wards[i]; wd.life -= dt; wd.ring += dt;
+        if (wd.life <= 0) { wards.splice(i, 1); continue; }
+        sources.push({ x: wd.x, y: wd.y, r: WARD_R, k: Math.min(1, wd.life) });
+      }
+
+      if (reduceMotion) return;
+
+      spawnT += dt;
+      if (spawnT >= WAVE_EVERY) { spawnT = 0; if (minions.length < 90) spawnWave(); }
+
+      // minions walk their lane; stop to fight the first enemy in reach, queue behind allies
+      for (const m of minions) {
+        let enemy = null, blocked = false;
+        for (const o of minions) {
+          if (o === m || o.lane !== m.lane) continue;
+          const ahead = (o.s - m.s) * m.team;
+          if (ahead <= 0) continue;
+          if (o.team !== m.team && ahead < REACH) { if (!enemy || ahead < (enemy.s - m.s) * m.team) enemy = o; }
+          else if (o.team === m.team && ahead < GAP * 0.8) blocked = true;
+        }
+        m.fighting = !!enemy;
+        if (enemy) enemy.hp -= dt * (1.5 + Math.random());
+        else if (!blocked) m.s += m.team * SPEED * dt;
+      }
+      for (let i = minions.length - 1; i >= 0; i--) {
+        const m = minions[i], len = lanes[m.lane].len;
+        if (m.hp <= 0) {
+          const p = at(lanes[m.lane], m.s);
+          sparks.push({ x: p.x, y: p.y, r: 0, life: 1 });
+          minions.splice(i, 1);
+        } else if ((m.team === 1 && m.s > len) || (m.team === -1 && m.s < 0 && m.entered)) {
+          minions.splice(i, 1);                     // reached the enemy base
+        } else if (m.team === -1 && m.s <= len) m.entered = true;
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i]; sp.r += 60 * dt; sp.life -= dt * 1.6;
+        if (sp.life <= 0) sparks.splice(i, 1);
+      }
+    }
+
+    function drawScene() {
+      g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+
+      // ground inside vision: a faint texture so you can see what's "lit"
+      g.globalCompositeOperation = "lighten";
+      for (const s of sources) {
+        const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+        gr.addColorStop(0, `rgba(255,255,255,${0.05 * s.k})`);
+        gr.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = gr; g.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+      }
+
+      // lanes: dim in fog, bright where you have vision
+      for (const p of lanes) for (const q of p.pts) {
+        g.fillStyle = `rgba(255,255,255,${(0.08 + 0.55 * vis(q.x, q.y)) * q.c})`;
+        g.fillRect(q.x - CW * 0.35, q.y - CH * 0.35, CW * 0.7, CH * 0.7);
+      }
+
+      // bases
+      for (const b of bases) {
+        g.fillStyle = "rgba(255,255,255,0.8)";
+        g.beginPath(); g.arc(b.x, b.y, 14, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 5;
+        g.beginPath(); g.arc(b.x, b.y, 34, 0, Math.PI * 2); g.stroke();
+      }
+
+      // ward placement pulse + minion death sparks
+      for (const wd of wards) if (wd.ring < 1) {
+        g.strokeStyle = `rgba(255,255,255,${(1 - wd.ring) * 0.7})`; g.lineWidth = 10;
+        g.beginPath(); g.arc(wd.x, wd.y, wd.ring * WARD_R, 0, Math.PI * 2); g.stroke();
+      }
+      for (const sp of sparks) {
+        const v = Math.max(0.25, vis(sp.x, sp.y));
+        g.strokeStyle = `rgba(255,255,255,${sp.life * 0.8 * v})`; g.lineWidth = 8;
+        g.beginPath(); g.arc(sp.x, sp.y, 4 + sp.r, 0, Math.PI * 2); g.stroke();
+      }
+      g.globalCompositeOperation = "source-over";
+    }
+
+    function renderAscii() {
+      const data = g.getImageData(0, 0, cols, rows).data;
+      ctx.clearRect(0, 0, w, h);
+      const aw = CW * dpr, ah = CH * dpr, last = RAMP.length - 1;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const v = data[(y * cols + x) * 4] / 255;
+          if (v < 0.03) continue;
+          const b = Math.min(1, Math.pow(v, 0.6) * 1.15);
+          const i = Math.max(1, Math.round(b * last));
+          ctx.globalAlpha = 0.3 + 0.7 * b;
+          ctx.drawImage(atlas, i * aw, 0, aw, ah, x * CW, y * CH, CW, CH);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // glyphs drawn on top of the ascii grid, snapped to cells
+    function glyph(ch, x, y, a) {
+      if (a < 0.03) return;
+      const cx = Math.floor(x / CW) * CW + CW / 2, cy = Math.floor(y / CH) * CH + CH / 2 + 1;
+      ctx.clearRect(cx - CW / 2, cy - 1 - CH / 2, CW, CH);   // replace the ascii cell underneath
+      ctx.globalAlpha = a; ctx.fillText(ch, cx, cy);
+    }
+    function drawGlyphs() {
+      ctx.save();
+      ctx.fillStyle = "#fff";
+      ctx.font = `${FONT_PX}px "Geist Mono", ui-monospace, monospace`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      // river
+      for (const q of river) glyph("~", q.x, q.y, (0.06 + 0.5 * vis(q.x, q.y)) * q.c);
+      // minions: hidden in fog, revealed by vision. o = your side (bottom-left), x = enemy
+      for (const m of minions) {
+        const p = lanes[m.lane];
+        if (m.s < 0 || m.s > p.len) continue;
+        const q = at(p, m.s);
+        const jitter = m.fighting ? (Math.random() - 0.5) * 2 : 0;
+        glyph(m.team === 1 ? "o" : "x", q.x + jitter, q.y, (0.22 + 0.78 * vis(q.x, q.y)) * calm(q.x, q.y));
+      }
+      // wards
+      for (const wd of wards) glyph("+", wd.x, wd.y, Math.min(1, wd.life));
+      ctx.restore();
+    }
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (now - lastT < 15) return;                 // ~60fps cap: halves the work on high-refresh screens
+      const dt = Math.min(0.05, (now - lastT) / 1000 || 0);
+      lastT = now;
+      if (!reduceMotion) time += dt;
+      update(dt);
+      drawScene();
+      renderAscii();
+      drawGlyphs();
+    }
+
+    addEventListener("resize", resize);
+    addEventListener("pointermove", (e) => { target.x = e.clientX; target.y = e.clientY; });
+    addEventListener("pointerdown", (e) => {
+      if (e.target.closest?.("a")) return;
+      target.x = e.clientX; target.y = e.clientY;
+      wards.push({ x: e.clientX, y: e.clientY, life: WARD_LIFE, ring: 0 });
+      if (wards.length > 3) wards.shift();          // like the real game, a few wards at a time
+    });
+    const leave = () => { target.x = target.y = OFF; };
+    document.addEventListener("mouseleave", leave);
+    addEventListener("blur", leave);
+    addEventListener("pointerup", (e) => { if (e.pointerType === "touch") leave(); });
+
+    // ---- stats ----
+    // the stats in the html are shown until the latest github release loads, and stay if it fails.
+    const set = (id, text) => { document.getElementById(id).textContent = text; };
+    fetch("https://api.github.com/repos/gvokyle/leaa/releases/latest")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((rel) => {
+        const exe = rel.assets.find((a) => a.name === "leaa.exe");
+        set("s-version", rel.tag_name.replace("v", ""));
+        set("s-updated", new Date(rel.published_at).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" }));
+        set("s-size", Math.round(exe.size / 1024) + " kb");
+      })
+      .catch(() => {});
+
+    resize();
+    document.fonts.load(`${FONT_PX}px "Geist Mono"`).then(buildAtlas);
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
